@@ -245,6 +245,16 @@ class Provider::Openai::BankStatementExtractorTest < ActiveSupport::TestCase
     assert_equal "Coffee", result[:transactions][0][:name]
   end
 
+  test "drops balance lines reported as transactions" do
+    names = [ "Beginning Balance", "Ending Balance JT SAVINGS", "closing balance", "Balance Transfer Fee", "Coffee" ]
+    content = { "transactions" => names.map { |name| { "date" => "2024-01-15", "description" => name, "amount" => -1 } } }.to_json
+    @client.expects(:chat).returns(chat_response(content: content))
+
+    result = build_extractor.extract
+
+    assert_equal [ "Balance Transfer Fee", "Coffee" ], result[:transactions].map { |t| t[:name] }
+  end
+
   private
     def chat_response(content: nil)
       {

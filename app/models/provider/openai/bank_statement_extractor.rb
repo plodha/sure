@@ -2,6 +2,8 @@ class Provider::Openai::BankStatementExtractor
   include Provider::Openai::Concerns::JsonMode
 
   MAX_CHARS_PER_CHUNK = 3000
+  # Statement balance lines that small models report as transactions.
+  BALANCE_LINE = /\A\s*(?:beginning|opening|starting|previous|ending|closing)\s+balance\b/i
   attr_reader :client, :pdf_content, :model, :json_mode
 
   def initialize(client:, pdf_content:, model:, json_mode: nil)
@@ -172,7 +174,7 @@ class Provider::Openai::BankStatementExtractor
           category: infer_category(txn),
           notes: txn["reference"] || txn["notes"]
         }
-      end.compact
+      end.reject { |txn| txn[:name].to_s.match?(BALANCE_LINE) }
     end
 
     def parse_date(date_str)
